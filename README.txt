@@ -1,83 +1,101 @@
-MULTITHREADED MAIL SERVER IN C
+# Multithreaded Mail Server in C
 
-A simple client-server email system written in C using TCP sockets and POSIX threads.
-The system simulates basic mail functionality such as sending, receiving, and managing messages between users.
+A client-server email system written in C with TCP sockets and POSIX threads.
+Users log in with an email address and can send, read and manage messages,
+while the server serves several clients at the same time.
 
-FEATURES
--> user login with mail address
--> send messages between users
--> recieve and read messages
--> message statistics (by type)
--> clear inbox
--> delete specific messages
--> multithreaded server (handles multiple clients simultaneously)
--> thread-safe operations using mutexes
+## Features
 
-ARCHITECTURE
-This project follows a clients-server architecture:
+- Login with an email address
+- Sending messages between users
+- Reading received messages
+- Message statistics by type
+- Deleting a single message or clearing the whole inbox
+- **Multithreaded server:** each client is handled in its own thread
+- **Thread-safe** access to shared data using mutexes
 
-	SERVER
-	- Handles multiple clients using POSIX threads(pthread)
-	- Maintains a shared in-memory email database
-	- Uses mutex locks to ensure thread safety
-	
-	CLIENT
-	- Connects to the server via TCP
-	- Provides a command-line interface for user interaction
-	
-PROJECT STRUCTURE
+## Architecture
+
+**Server**
+- Accepts client connections and starts a separate POSIX thread (`pthread`)
+  for each client
+- Keeps a shared in-memory database of users and their inboxes
+- Protects shared data with mutex locks
+
+**Client**
+- Connects to the server over TCP
+- Provides a command-line interface for the user
+
+## Message structure
+
+Each message contains:
+
+| Field | Description |
+|---|---|
+| Sender | sender's email address |
+| Receiver | receiver's email address |
+| Type | `SALE`, `WORK`, `EDUCATION` or `OTHER` |
+| Body | message text |
+| Timestamp | time the message was sent |
+
+## Thread safety
+
+Several clients can access the database at the same time, so access is
+synchronized on two levels:
+
+- a **global mutex** protects the shared list of users;
+- **each user has their own mutex** that protects their inbox.
+
+Because each inbox has its own lock, operations on different users' inboxes
+can run in parallel, and only operations on the same inbox wait for each
+other. This prevents race conditions when sending, reading and deleting
+messages.
+
+## Project structure
+
+```
 .
---client.c
---server.c
---README.txt
+├── server.c     server: accepting clients, threads, mail database
+├── client.c     client: command-line interface
+└── README.md
+```
 
+## Building
 
-HOW TO COMPILE
-Use gcc with pthread support:
+The server needs pthread support:
 
-	gcc server.c -o server -lpthread
-	gcc client.c -o client
-	
-HOW TO RUN
-1. Start the server 
-	./server
-2. Start the client(in another terminal)
-	./client
-	
-	
-USAGE
+```bash
+gcc server.c -o server -lpthread
+gcc client.c -o client
+```
 
-*Login
-	Enter your email when prompted
-*Available Commands
-	Logout Send Check Stat Receive Delete Clear
-	
-*Command Descriptions
-	Send -> Send a message to another user
-	Check -> See how many messages you have
-	Stat -> View message statistics by type
-	Receive -> Read messages
-	Delete -> Delete a specific message
-	Clear -> Delete all messages
-	Logout -> Exit current session
-	
-*Message structure
-	Each message contains:
-	- Sender email
-	- Receiver email
-	- Message type:
-		- SALE
-		- WORK
-		- EDUCATION
-		- OTHER
-	- Message body
-	- Timestamp
-	
-	
-THREAD SAFETY
-- Global mutex protects shared user list
-- Individual mutex per user protects inbox access
-- Prevents race conditions during:
-	Sending messages
-	Reading messages
-	Deleting messages
+## Running
+
+1. Start the server:
+   ```bash
+   ./server
+   ```
+2. In another terminal, start a client:
+   ```bash
+   ./client
+   ```
+   To test multiple users, start several clients, each in its own terminal.
+
+## Usage
+
+After starting the client, enter your email address when prompted.
+
+| Command | Description |
+|---|---|
+| `Send` | send a message to another user |
+| `Check` | show how many messages you have |
+| `Stat` | show message statistics by type |
+| `Receive` | read your messages |
+| `Delete` | delete a specific message |
+| `Clear` | delete all messages |
+| `Logout` | end the current session |
+
+## Limitations
+
+- Messages are kept only in memory, so they are lost when the server stops.
+- There is no password; a user is identified only by their email address.
